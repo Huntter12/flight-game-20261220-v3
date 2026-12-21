@@ -35,25 +35,29 @@ export function drawScene(ctx, state, t) {
     const gates = [...w.gates].sort((a, b) => b.z - a.z);
     for (const gate of gates) {
       const p = project(state, gate.x, gate.z, gate.y);
-      if (p.dz < -260 || p.dz > 1900) continue;
+      if (p.dz < -50 || p.dz > 1900) continue; // passed gates leave the frame
       const r = clamp(gate.r * p.k * 1.2, 16, 112);
       const active = !gate.done && w.gates.find((g) => !g.done) === gate;
+      const dim = !active && !gate.done;
       if (gate.kind === 'balloon') {
+        ctx.save(); if (dim) ctx.globalAlpha = 0.2;
         drawBalloon(ctx, p.x - r, p.y - r * 0.4, clamp(r / 90, 0.4, 1.2), 1);
         drawBalloon(ctx, p.x + r, p.y - r * 0.4, clamp(r / 90, 0.4, 1.2), 2);
+        ctx.restore();
       }
-      drawArchGate(ctx, p.x, p.y, r, active, gate.done, t);
+      drawArchGate(ctx, p.x, p.y, r, active, gate.done, t, dim);
     }
     for (const boat of w.boats) {
       const p = project(state, boat.x, boat.z);
       if (p.dz < -200 || p.dz > 3600 || p.x < -120 || p.x > 1400) continue;
       drawSailboat(ctx, p.x, 268 + clamp(p.k, 0.15, 1.2) * 62, clamp(p.k * 1.25, 0.22, 1.5) * boat.sail, boat.hue, t);
     }
-    // destination always in view ahead: glowing ring + converging buoy lane
+    // destination always in view ahead: one large glowing ring dead ahead,
+    // framed by the active arch, with the buoy lane converging on its centre
     const rp = project(state, w.drop.x, w.drop.z);
-    const ringX = clamp(rp.x + 90, 860, 1040), ringRx = clamp(88 * rp.k + 30, 46, 96);
-    drawBuoyLane(ctx, 968, 262, 352, 30, 138, t);
-    drawTargetRing(ctx, ringX, 272, ringRx, t, s.phase !== 'gates' || rp.dz < 2600);
+    const ringX = clamp(rp.x + 90, 860, 1040), ringRx = clamp(118 * rp.k + 52, 78, 120), ringY = 294;
+    drawBuoyLane(ctx, ringX, ringY + 14, 344, ringRx * 0.58, ringRx * 1.28, t);
+    drawTargetRing(ctx, ringX, ringY, ringRx, t, true);
     if (s.canister && !s.canister.landed) {
       const c = s.canister, p = project(state, c.x, c.z, c.y);
       ctx.fillStyle = '#c9a35e'; ctx.beginPath(); ctx.ellipse(clamp(p.x, 60, 1220), clamp(p.y, 60, 345), 15, 11, 0.4, 0, 7); ctx.fill();

@@ -150,9 +150,13 @@ export function drawBalloon(ctx, x, y, s, hue) {
   ctx.fillStyle = '#8a5a30'; ctx.fillRect(x - 10 * s, y + 44 * s, 20 * s, 14 * s);
   ctx.strokeStyle = '#6b4a2a'; ctx.strokeRect(x - 10 * s, y + 44 * s, 20 * s, 14 * s);
 }
-export function drawArchGate(ctx, x, y, r, active, done, t) {
-  // chalk arch: two pillars + lintel arc, glowing heart ring
+export function drawArchGate(ctx, x, y, r, active, done, t, dim = false) {
+  // chalk arch: two pillars + lintel arc, one glowing heart ring.
+  // Distant gates render as a faint chalk silhouette only (dim), so the
+  // active arch is the single dominant frame ahead — no stacked rings.
   ctx.save();
+  if (dim) ctx.globalAlpha = 0.16;
+  else if (done && !active) ctx.globalAlpha = 0.55;
   const pw = Math.max(10, r * 0.22);
   for (const side of [-1, 1]) {
     const px = x + side * r;
@@ -171,35 +175,44 @@ export function drawArchGate(ctx, x, y, r, active, done, t) {
   ctx.beginPath(); ctx.arc(x, y - r * 0.1, r, Math.PI * 1.02, Math.PI * 1.98); ctx.stroke();
   ctx.strokeStyle = '#7fae4e'; ctx.lineWidth = pw * 0.4;
   ctx.beginPath(); ctx.arc(x, y - r * 0.1 - pw * 0.42, r, Math.PI * 1.06, Math.PI * 1.94); ctx.stroke();
-  const pulse = active ? 0.75 + Math.sin(t * 5) * 0.25 : 0.4;
-  ctx.strokeStyle = done ? 'rgba(90,220,140,0.95)' : `rgba(255,${active ? 190 : 220},60,${pulse})`;
-  ctx.lineWidth = active ? 6 : 3.5;
-  ctx.beginPath(); ctx.arc(x, y, r * 0.82, 0, 7); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
-  ctx.setLineDash([8, 9]); ctx.beginPath(); ctx.arc(x, y, r * 0.62, t * 0.7, t * 0.7 + 7); ctx.stroke();
-  ctx.setLineDash([]);
-  if (active) { ctx.fillStyle = '#fff2c8'; ctx.font = 'bold 15px Georgia'; ctx.textAlign = 'center';
-    ctx.fillText('▼ ARCH', x, y - r - pw * 0.9); }
+  if (active || done) {
+    const pulse = active ? 0.8 + Math.sin(t * 5) * 0.2 : 0.9;
+    ctx.strokeStyle = done ? 'rgba(90,220,140,0.95)' : `rgba(255,190,60,${pulse})`;
+    ctx.lineWidth = active ? 7 : 4;
+    // upper semicircle only: the full circle's lower arc would tangle
+    // with the target ring and buoy lane on the water below
+    ctx.beginPath(); ctx.arc(x, y, r * 0.82, Math.PI, Math.PI * 2); ctx.stroke();
+  }
+  if (active) { ctx.font = 'bold 15px Georgia'; ctx.textAlign = 'center';
+    const tw = ctx.measureText('▼ ARCH').width + 20;
+    ctx.fillStyle = 'rgba(7,51,61,0.78)';
+    rr(ctx, x - tw / 2, y - r - pw * 1.15 - 22, tw, 24, 7); ctx.fill();
+    ctx.fillStyle = '#ffe9a8'; ctx.fillText('▼ ARCH', x, y - r - pw * 1.15 - 5); }
   ctx.restore();
 }
 export function drawTargetRing(ctx, x, y, rx, t, label = true) {
-  const pulse = 1 + Math.sin(t * 4) * 0.05;
-  for (const [k, c, w] of [[1.25,'rgba(255,190,60,0.35)',10],[1,'#ffb43c',6],[0.68,'#fff2c8',4],[0.38,'#ff7a3c',4]]) {
-    ctx.strokeStyle = c; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.ellipse(x, y, rx * k * pulse, rx * 0.34 * k * pulse, 0, 0, 7); ctx.stroke();
-  }
-  ctx.fillStyle = '#fff7d8'; ctx.beginPath(); ctx.ellipse(x, y, 7, 3.4, 0, 0, 7); ctx.fill();
+  // One large, clean target: soft halo, a single thick amber ring, one thin
+  // white inner ring and a bright centre — legible even at thumbnail size.
+  const pulse = 1 + Math.sin(t * 4) * 0.03, ry = rx * 0.34;
+  ctx.fillStyle = 'rgba(255,180,60,0.14)';
+  ctx.beginPath(); ctx.ellipse(x, y, rx * pulse, ry * pulse, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,190,60,0.4)'; ctx.lineWidth = 14;
+  ctx.beginPath(); ctx.ellipse(x, y, rx * 1.04 * pulse, ry * 1.04 * pulse, 0, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#ffb43c'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.ellipse(x, y, rx * pulse, ry * pulse, 0, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#fff7e0'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.ellipse(x, y, rx * 0.7 * pulse, ry * 0.7 * pulse, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#fff7d8'; ctx.beginPath(); ctx.ellipse(x, y, 10, 4.6, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#ff7a3c'; ctx.lineWidth = 2.5; ctx.stroke();
   if (label) { ctx.font = 'bold 16px Georgia'; ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(7,51,61,0.75)'; const tw = ctx.measureText('POST DROP ▼').width + 18;
-    rr(ctx, x - tw / 2, y - rx * 0.34 - 34, tw, 24, 7); ctx.fill();
-    ctx.fillStyle = '#ffe9a8'; ctx.fillText('POST DROP ▼', x, y - rx * 0.34 - 17); }
+    ctx.fillStyle = 'rgba(7,51,61,0.82)'; const tw = ctx.measureText('POST DROP ▼').width + 20;
+    rr(ctx, x - tw / 2, y - ry - 38, tw, 26, 7); ctx.fill();
+    ctx.fillStyle = '#ffe9a8'; ctx.fillText('POST DROP ▼', x, y - ry - 20); }
 }
 export function drawBuoyLane(ctx, cx, topY, botY, topHalf, botHalf, t) {
-  // converging water lane: centreline dashes + orange/white buoys
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([16, 18]);
-  ctx.beginPath(); ctx.moveTo(cx, topY); ctx.lineTo(cx, botY); ctx.stroke(); ctx.setLineDash([]);
-  for (let i = 0; i < 6; i++) {
-    const k = i / 5, y = topY + (botY - topY) * k, half = topHalf + (botHalf - topHalf) * k, s = 0.45 + k * 1.05;
+  // converging water lane: two clean rows of orange/white buoys, no centreline
+  for (let i = 0; i < 4; i++) {
+    const k = i / 3, y = topY + (botY - topY) * k, half = topHalf + (botHalf - topHalf) * k, s = 0.5 + k * 0.85;
     for (const side of [-1, 1]) {
       const x = cx + side * half, bob = Math.sin(t * 3 + i * 1.4 + side) * 2;
       ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(x, y + 7 * s, 15 * s, 4 * s, 0, 0, 7); ctx.fill();
